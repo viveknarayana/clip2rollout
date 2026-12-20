@@ -1,0 +1,6 @@
+{
+  "skill": "open_drawer",
+  "roles": {"mechanism": "drawer", "contact": "handle"},
+  "parameters": {"opening_fraction": 1.0},
+  "provenance": {"kind": "hand_authored"}
+}

@@ -1,0 +1,28 @@
+<mujoco model="panda drawer">
+  <include file="workcell.xml"/>
+  <worldbody>
+    <body name="drawer" pos="0.69 0.286 0">
+      <joint name="drawer_slide" type="slide" axis="-1 0 0" limited="true"
+             range="0 0.195" damping="1" frictionloss="0.12"/>
+      <geom name="drawer_floor" type="box" pos="0 0 0.027" size="0.072 0.050 0.005"
+            rgba="0.20 0.32 0.44 1" density="340"/>
+      <geom name="drawer_front" type="box" pos="-0.068 0 0.044" size="0.004 0.050 0.014" density="340"/>
+      <geom name="drawer_back" type="box" pos="0.068 0 0.044" size="0.004 0.050 0.014" density="340"/>
+      <geom name="drawer_left" type="box" pos="0 -0.046 0.044" size="0.064 0.004 0.014" density="340"/>
+      <geom name="drawer_right" type="box" pos="0 0.046 0.044" size="0.064 0.004 0.014" density="340"/>
+      <geom name="drawer_handle_mount" type="box" pos="-0.083 0 0.055" size="0.014 0.009 0.003" density="340"/>
+      <body name="handle" pos="-0.102 0 0.070">
+        <joint name="handle_compliance" type="slide" axis="0 1 0" range="-0.006 0.006"
+               stiffness="400" damping="3"/>
+        <geom name="drawer_handle" type="box" size="0.010 0.012 0.013"
+              mass="0.02" friction="2 0.005 0.0001" rgba="0.90 0.64 0.20 1"/>
+      </body>
+    </body>
+    <geom name="cabinet_top" type="box" pos="0.709 0.286 0.115" size="0.084 0.061 0.010"
+          rgba="0.30 0.40 0.49 1"/>
+    <geom name="cabinet_back" type="box" pos="0.777 0.286 0.055" size="0.009 0.061 0.055"
+          rgba="0.30 0.40 0.49 1"/>
+    <geom name="drawer_obstruction" type="box" pos="1.5 0.327 0.039" size="0.012 0.010 0.020"
+          rgba="0.58 0.12 0.12 1"/>
+  </worldbody>
+</mujoco>

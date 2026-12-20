@@ -1,0 +1,5 @@
+{
+  "skill": "close_drawer",
+  "roles": {"mechanism": "drawer", "contact": "handle"},
+  "provenance": {"kind": "hand_authored"}
+}

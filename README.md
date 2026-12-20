@@ -1,10 +1,8 @@
 # Human video to robot episodes
 
-An independent tabletop prototype inspired by [Ego2Robot](https://github.com/spencerjlsun/ego2robot-sim) and [SAKI](https://arxiv.org/abs/2609.36031).
+An independent tabletop prototype inspired by [Ego2Robot](https://github.com/spencerjlsun/ego2robot-sim) and [SAKI](https://arxiv.org/abs/2609.36031). The planner binds reusable skill records to a fixed Panda workcell, generates robot controls, and runs the complete sequence in MuJoCo.
 
-The first milestone generates a Panda pick-and-place episode from a hand-authored skill record. MuJoCo simulates an actuator-driven grasp, lift, transfer, release, and retreat. The verifier requires lift clearance, bilateral finger contact during transfer, and a released, settled block supported inside the tray.
-
-## Run locally
+## Setup
 
 From the repository root, with Python 3.15:
 
@@ -12,16 +10,53 @@ From the repository root, with Python 3.15:
 python3.15 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python scripts/fetch_panda.py
-.venv/bin/python rollout.py
-.venv/bin/python rollout.py --replay outputs/place.npz
 ```
 
-The default input is `examples/place.json`. A successful rollout writes `outputs/place.npz` with the initial simulation state, per-step actuator controls, joint and free-body state, finger contacts, skill phases, and verification results. Replay steps the recorded controls through the same workcell and compares the resulting states and contacts.
+The setup script fetches the pinned [Panda model from MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/franka_emika_panda) and its Apache 2.0 license.
 
-The model setup script fetches the pinned [Franka Panda from MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie/tree/c78175e250ba36b0c131b8886bdce64eb77bb22a/franka_emika_panda) and its Apache 2.0 license. Project code is independently written.
+## Generate and replay an episode
 
-## Next milestones
+```sh
+.venv/bin/python compose.py --goal drawer
+.venv/bin/python compose.py --replay outputs/composed_drawer.npz
+.venv/bin/python compose.py --goal tray
+```
 
-1. Add a physical sliding drawer, open and close controllers, and a drawer placement target.
-2. Bind skills to targets from a goal and run the composed sequence continuously. Check drawer travel, block containment, and contacts at each handoff and after closing.
-3. Record three separate human demonstrations. Use Astra in Codex to produce JSON skill records with source clip IDs and event timestamps. Import the saved JSON locally and verify the full composed rollout, including a rejection case.
+The drawer goal means the block ends inside a closed drawer. The planner finds `open_drawer → pick_and_place → close_drawer`. The same placement record produces a direct placement for the tray goal. The individual tray controller also runs through `rollout.py`.
+
+The Panda pulls and pushes on a spring-mounted handle in simulation. The placement controller plans against the measured open drawer position and rim geometry. Each skill starts from the simulator state left by the preceding skill. Insertion requires at least 165 mm of measured drawer travel. Drawer targets have a 7 mm tolerance. The export verifies bilateral grasps, block containment and support, settled final state, and forbidden contacts.
+
+```sh
+.venv/bin/python compose.py --goal drawer --obstructed --output outputs/obstructed.npz
+```
+
+The obstructed case fails at the opening handoff and writes no episode. A successful export contains per-step controls, positions, velocities, finger contact flags, and skill phases. The metadata records role bindings, skill boundaries, observed handoff states, source records, and verification results. Replay compares the stored and reproduced states and contact flags.
+
+## Import skills from Astra in Codex
+
+The bundled skill records are hand-authored. Film three separate clips showing an empty drawer opening, a block placed in a tray, and an empty drawer closing. Use the example JSON files under [examples](examples) as the response format for Astra. For a video-derived record, use this provenance structure, with all times in seconds from the start of the source clip:
+
+```json
+{
+  "kind": "video",
+  "clip_id": "place-on-tray.mp4",
+  "start_s": 0.2,
+  "end_s": 4.7,
+  "events_s": {"grasp": 1.1, "release": 3.8}
+}
+```
+
+For `open_drawer`, `parameters.opening_fraction` is the observed end position as a fraction of full travel. The `open` goal can test a partial opening by itself. For `pick_and_place`, `roles.destination` names the observed destination. The composer binds the role to the destination in the requested goal.
+
+Save Astra's three records locally and pass each with `--skill`:
+
+```sh
+.venv/bin/python compose.py --goal drawer \
+  --skill open.json --skill place.json --skill close.json
+```
+
+## Verification tests
+
+```sh
+.venv/bin/python -m unittest discover -s tests -v
+```
