@@ -1,0 +1,2 @@
+mujoco-core==4.2.0
+numpy==2.5.5

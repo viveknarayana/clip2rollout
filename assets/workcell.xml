@@ -1,0 +1,19 @@
+<mujoco model="panda tabletop">
+  <include file="panda/panda.xml"/>
+  <option timestep="0.002"/>
+  <worldbody>
+    <geom name="floor" type="plane" pos="0 0 -0.045" size="2 2 0.05"/>
+    <geom name="table" type="box" pos="0.54 0 -0.022" size="0.35 0.4 0.022" rgba="0.54 0.46 0.38 1"/>
+    <body name="tray" pos="0.53 0.16 0">
+      <geom name="tray_floor" type="box" pos="0 0 0.006" size="0.080 0.065 0.006" rgba="0.24 0.44 0.55 1"/>
+      <geom name="tray_front" type="box" pos="-0.075 0 0.017" size="0.005 0.065 0.005"/>
+      <geom name="tray_back" type="box" pos="0.075 0 0.017" size="0.005 0.065 0.005"/>
+      <geom name="tray_left" type="box" pos="0 -0.06 0.017" size="0.070 0.005 0.005"/>
+      <geom name="tray_right" type="box" pos="0 0.06 0.017" size="0.070 0.005 0.005"/>
+    </body>
+    <body name="block" pos="0.48 -0.15 0.017">
+      <freejoint name="block_motion"/>
+      <geom name="block_geom" type="box" size="0.016 0.016 0.016" mass="0.045" friction="1.2 0.005 0.0001" rgba="0.92 0.39 0.19 1"/>
+    </body>
+  </worldbody>
+</mujoco>
