@@ -32,6 +32,8 @@ class CompositionTests(unittest.TestCase):
 
     def test_continuous_rollout_replays_and_preserves_source_metadata(self):
         records = sample_records()
+        # The first video-derived target is just above the insertion threshold.
+        records[0]["parameters"]["opening_fraction"] = 0.85
         for index, record in enumerate(records):
             record["provenance"] = {
                 "kind": "video", "clip_id": f"test-clip-{index}", "start_s": 0.2, "end_s": 4.7,

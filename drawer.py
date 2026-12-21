@@ -6,6 +6,7 @@ from rollout import GRASP, OPEN, plan_waypoints
 
 SLIDE_PHASES = ("approach", "descend", "grasp", "slide", "hold", "release", "retreat", "settle")
 DRAWER_TOLERANCE_M = 0.007
+SLIDE_TRACKING_ALLOWANCE_M = 0.005
 
 
 def drawer_travel(data):
@@ -21,7 +22,12 @@ def plan_drawer(model, data, opening_fraction):
     """Generate a grasp, slide along the measured joint axis, release, and retreat."""
     start = data.geom("drawer_handle").xpos.copy()
     direction = data.joint("drawer_slide").xaxis
-    end = start + direction * (drawer_target(model, opening_fraction) - drawer_travel(data))
+    travel = drawer_travel(data)
+    target = drawer_target(model, opening_fraction)
+    limits = model.joint("drawer_slide").range
+    # The grasp lags the commanded tool position under rail friction.
+    command = np.clip(target + np.sign(target - travel) * SLIDE_TRACKING_ALLOWANCE_M, *limits)
+    end = start + direction * (command - travel)
     clearance = np.array([0, 0, 0.15])
     waypoints = (start + clearance, start, start, end, end, end, end + clearance, end + clearance)
     durations = (1.7, 1.25, 0.6, 2.2, 0.4, 0.6, 1.2, 0.7)
