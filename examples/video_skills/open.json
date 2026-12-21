@@ -1,0 +1,25 @@
+{
+  "skill": "open_drawer",
+  "roles": {
+    "mechanism": "Lower-left sliding drawer of a dark brown wooden cabinet with a light wood interior",
+    "contact": "Round knob centered on the drawer front"
+  },
+  "parameters": {
+    "opening_fraction": 0.85
+  },
+  "provenance": {
+    "kind": "video",
+    "clip_id": "IMG_0576.MOV",
+    "start_s": 1.25,
+    "end_s": 4.15,
+    "events_s": {
+      "reach_start": 1.25,
+      "knob_contact": 1.75,
+      "grasp_established": 2.05,
+      "pull_start": 2.25,
+      "drawer_motion_stop": 3.55,
+      "knob_release": 4.1
+    }
+  },
+  "observed_outcome": "The drawer remains substantially open with its empty interior exposed."
+}

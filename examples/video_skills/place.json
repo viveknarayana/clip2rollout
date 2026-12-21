@@ -1,0 +1,22 @@
+{
+  "skill": "pick_and_place",
+  "roles": {
+    "object": "Small rectangular green and white cardboard box with printed labels",
+    "destination": "Clear area on the polished yellow-beige speckled stone countertop"
+  },
+  "provenance": {
+    "kind": "video",
+    "clip_id": "IMG_0578.MOV",
+    "start_s": 1.3,
+    "end_s": 3.55,
+    "events_s": {
+      "object_enters_frame_in_hand": 1.3,
+      "lowering_start": 1.8,
+      "surface_contact": 2.35,
+      "grasp_release_start": 3.2,
+      "object_release": 3.45,
+      "hand_clear": 3.55
+    }
+  },
+  "observed_outcome": "The box remains stationary and flat on the countertop after release."
+}

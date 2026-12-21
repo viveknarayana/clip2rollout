@@ -1,0 +1,22 @@
+{
+  "skill": "close_drawer",
+  "roles": {
+    "mechanism": "Open lower-left sliding drawer of a dark brown wooden cabinet with a light wood interior",
+    "contact": "Round knob centered on the drawer front"
+  },
+  "provenance": {
+    "kind": "video",
+    "clip_id": "IMG_0577.MOV",
+    "start_s": 1.4,
+    "end_s": 4.45,
+    "events_s": {
+      "reach_start": 1.4,
+      "knob_contact": 1.6,
+      "grasp_established": 2.2,
+      "push_start": 2.75,
+      "drawer_closed": 3.75,
+      "knob_release": 4.4
+    }
+  },
+  "observed_outcome": "The drawer remains closed with its front flush against the cabinet."
+}

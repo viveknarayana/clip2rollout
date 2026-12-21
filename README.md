@@ -55,6 +55,17 @@ Save Astra's three records locally and pass each with `--skill`:
   --skill open.json --skill place.json --skill close.json
 ```
 
+The three Astra records used in the verified demo are in [examples/video_skills](examples/video_skills). Run the composed episode and replay it with:
+
+```sh
+.venv/bin/python compose.py --goal drawer \
+  --skill examples/video_skills/open.json \
+  --skill examples/video_skills/place.json \
+  --skill examples/video_skills/close.json \
+  --output outputs/video_drawer.npz
+.venv/bin/python compose.py --replay outputs/video_drawer.npz
+```
+
 ## Verification tests
 
 ```sh
