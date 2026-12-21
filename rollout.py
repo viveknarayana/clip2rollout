@@ -3,10 +3,13 @@
 import argparse
 import hashlib
 import json
+import math
 from pathlib import Path
 
 import mujoco
 import numpy as np
+
+from drawer_geometry import planar_rotation, yaw_quaternion
 
 ROOT = Path(__file__).resolve().parent
 MODEL = ROOT / "assets/workcell.xml"
@@ -20,20 +23,32 @@ PHASES = ("approach", "descend", "grasp", "lift", "transfer", "lower", "release"
 CORNERS = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)])
 
 
-def load_workcell(scene=MODEL, *, obstructed=False):
-    spec = mujoco.MjSpec.from_file(str(scene))
+def load_workcell(scene=MODEL, *, obstructed=False, drawer_geometry=None, scene_xml=None):
+    if scene_xml is None:
+        spec = mujoco.MjSpec.from_file(str(scene))
+    else:
+        panda = MODEL.parent / "panda/panda.xml"
+        spec = mujoco.MjSpec.from_string(scene_xml, include={"panda/panda.xml": panda.read_bytes()})
     # The Menagerie XML uses an asset path relative to its own directory.
     for mesh in spec.meshes:
         mesh.file = str(MODEL.parent / "panda/assets" / Path(mesh.file).name)
     if obstructed:
-        spec.geom("drawer_obstruction").pos = [0.505, 0.327, 0.039]
+        drawer = spec.body("drawer")
+        yaw = 2 * math.atan2(drawer.quat[3], drawer.quat[0])
+        obstruction = spec.geom("drawer_obstruction")
+        obstruction.pos = [*(drawer.pos[:2] + planar_rotation(yaw) @ [-0.185, 0.041]), 0.039]
+        obstruction.quat = yaw_quaternion(yaw)
+    if drawer_geometry is not None:
+        drawer_geometry.place_in(spec)
     return spec.compile()
 
 
-def workcell_digest(scene=MODEL):
+def workcell_digest(scene=MODEL, *, scene_xml=None):
     robot = MODEL.parent / "panda"
     digest = hashlib.sha256(MODEL.read_bytes())
-    if scene != MODEL:
+    if scene_xml is not None:
+        digest.update(scene_xml.encode())
+    elif scene != MODEL:
         digest.update(scene.read_bytes())
     for path in [robot / "panda.xml", *sorted((robot / "assets").iterdir())]:
         digest.update(path.name.encode())
@@ -41,7 +56,7 @@ def workcell_digest(scene=MODEL):
     return digest.hexdigest()
 
 
-def solve_ik(model, scratch, target, seed):
+def solve_ik(model, scratch, target, seed, orientation=DOWN):
     """Find a downward-facing joint target for the center of the gripper pads."""
     hand = model.body("hand").id
     scratch.qpos[ARM] = seed
@@ -54,8 +69,8 @@ def solve_ik(model, scratch, target, seed):
         rotation = scratch.xmat[hand].reshape(3, 3)
         center = scratch.xpos[hand] + rotation @ PAD_CENTER
         position_error = target - center
-        rotation_error = np.cross(rotation.T, DOWN.T).sum(axis=0) / 2
-        if np.linalg.norm(position_error) < 0.0003 and np.linalg.norm(rotation - DOWN) < 0.002:
+        rotation_error = np.cross(rotation.T, orientation.T).sum(axis=0) / 2
+        if np.linalg.norm(position_error) < 0.0003 and np.linalg.norm(rotation - orientation) < 0.002:
             return scratch.qpos[ARM].copy()
 
         mujoco.mj_jac(model, scratch, position_jacobian, rotation_jacobian, center, hand)
@@ -67,9 +82,29 @@ def solve_ik(model, scratch, target, seed):
     raise RuntimeError(f"IK could not reach {target.tolist()}")
 
 
+def obstacle_geoms(model):
+    return tuple(geom_id for geom_id in range(model.ngeom) if model.geom(geom_id).name.startswith("obstacle_"))
+
+
+def crosses_box(start, end, center, half_size):
+    entry, exit_ = 0.0, 1.0
+    for origin, motion, middle, half_width in zip(start, end - start, center, half_size, strict=True):
+        if abs(motion) < 1e-9:
+            if abs(origin - middle) > half_width:
+                return False
+            continue
+        first, last = sorted(((middle - half_width - origin) / motion, (middle + half_width - origin) / motion))
+        entry, exit_ = max(entry, first), min(exit_, last)
+        if entry > exit_:
+            return False
+    return True
+
+
 def plan_placement(model, data, roles):
     """Use the supplied scene bindings to generate a fresh placement motion."""
     source = data.body(roles["object"]).xpos.copy()
+    # Keep the lower edge of the finger pads clear of the work surface under load.
+    source[2] += 0.007
     floor_name = roles["destination"] + "_floor"
     destination = model.body(roles["destination"])
     support = model.geom(floor_name)
@@ -82,15 +117,23 @@ def plan_placement(model, data, roles):
     release_height = max(support_top + 0.016, rim_top + 0.008)
     release = np.array([*floor[:2], release_height + underside])
     clearance = max(source[2], release[2]) + 0.14
+    for geom_id in obstacle_geoms(model):
+        obstacle = model.geom(geom_id)
+        center, size = data.geom(geom_id).xpos, obstacle.size
+        if obstacle.type[0] == mujoco.mjtGeom.mjGEOM_CYLINDER:
+            size = size[[0, 0, 1]]
+        if crosses_box(source[:2], release[:2], center[:2], size[:2] + 0.045):
+            clearance = max(clearance, center[2] + size[2] + underside + 0.055)
     above_source = np.array([*source[:2], clearance])
     above_target = np.array([*release[:2], clearance])
     waypoints = (above_source, source, source, above_source, above_target, release, release, above_target, above_target)
     durations = (1.5, 1.0, 0.6, 0.9, 1.4, 1.0, 0.6, 0.9, 0.7)
     gripper = (OPEN, OPEN, GRASP, GRASP, GRASP, GRASP, OPEN, OPEN, OPEN)
-    return plan_waypoints(model, data, waypoints, durations, gripper)
+    cartesian = tuple(PHASES.index(phase) for phase in ("descend", "lift", "transfer", "lower", "retreat"))
+    return plan_waypoints(model, data, waypoints, durations, gripper, cartesian_phases=cartesian)
 
 
-def plan_waypoints(model, data, waypoints, durations, gripper, cartesian_phases=()):
+def plan_waypoints(model, data, waypoints, durations, gripper, cartesian_phases=(), orientation=DOWN):
     scratch = mujoco.MjData(model)
     scratch.qpos[:] = data.qpos
     previous = data.qpos[ARM].copy()
@@ -99,15 +142,16 @@ def plan_waypoints(model, data, waypoints, durations, gripper, cartesian_phases=
         fraction = np.linspace(0, 1, round(duration / model.opt.timestep))
         blend = fraction**2 * (3 - 2 * fraction)
         if index in cartesian_phases:
-            # Follow the slide axis between contact poses, including between waypoints.
+            # Keep the tool on the requested straight path between Cartesian samples.
             samples = np.linspace(0, 1, 24)
             start = np.asarray(waypoints[index - 1])
             joint_path = [previous]
             for progress in samples[1:]:
-                joint_path.append(solve_ik(model, scratch, start + progress * (waypoint - start), joint_path[-1]))
+                joint_path.append(solve_ik(model, scratch, start + progress * (waypoint - start),
+                                           joint_path[-1], orientation))
             arm = np.column_stack([np.interp(blend, samples, joint) for joint in np.asarray(joint_path).T])
         else:
-            target = solve_ik(model, scratch, waypoint, previous)
+            target = solve_ik(model, scratch, waypoint, previous, orientation)
             arm = previous + blend[:, None] * (target - previous)
         controls.extend(np.column_stack((arm, np.full(fraction.size, grip))))
         phases.extend([index] * fraction.size)
